@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Bases de datos locales
+*.db
