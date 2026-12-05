@@ -6,13 +6,17 @@ DATABASE_PATH = Path(__file__).resolve().parent.parent / "pagos.db"
 
 
 def get_connection() -> sqlite3.Connection:
-    return sqlite3.connect(DATABASE_PATH)
+    conexion = sqlite3.connect(DATABASE_PATH, timeout=10.0)
+    conexion.execute("PRAGMA synchronous=NORMAL;")
+    return conexion
 
 
 def init_db() -> None:
     conexion = get_connection()
     try:
         cursor = conexion.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA synchronous=NORMAL;")
         cursor.execute(
             """
             CREATE TABLE IF NOT EXISTS billeteras (

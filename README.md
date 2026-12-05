@@ -8,6 +8,14 @@ Si un proveedor de pagos no recibe la confirmación de un webhook, puede volver 
 
 ## Arquitectura
 
+La aplicación está organizada por responsabilidad:
+
+- `app/main.py`: crea la aplicación FastAPI y expone el endpoint `POST /webhooks/pagos`.
+- `app/schemas.py`: valida el cuerpo de entrada y define la respuesta.
+- `app/security.py`: comprueba la firma HMAC-SHA256 del cuerpo raw.
+- `app/service.py`: procesa cada pago en una transacción SQLite, con idempotencia y rollback.
+- `app/database.py`: abre conexiones, configura SQLite y crea las tablas e información inicial.
+
 El procesador utiliza dos tablas:
 
 - **`billeteras`**: almacena el identificador del comercio, su nombre y el saldo actual.
@@ -38,6 +46,12 @@ python -m uvicorn app.main:app --reload
 
 La documentación interactiva de la API queda disponible en `http://127.0.0.1:8000/docs`.
 
+## Variables de entorno
+
+`WEBHOOK_SECRET` define la clave usada para validar las firmas HMAC. Si no está definida, se utiliza `secreto_super_seguro_123`, destinada únicamente a pruebas locales. En producción, configura una clave fuerte mediante el entorno y no reutilices el valor de desarrollo.
+
+SQLite usa un timeout de 10 segundos para esperar bloqueos, WAL para permitir mejor concurrencia entre lecturas y escrituras, y `synchronous=NORMAL` para las conexiones.
+
 ## Generar una firma de prueba
 
 Calcula la firma sobre los mismos bytes JSON que enviarás en el cuerpo. Este ejemplo genera la firma para una solicitud válida:
@@ -62,3 +76,13 @@ curl -X POST http://127.0.0.1:8000/webhooks/pagos \
 ```
 
 La clave incluida es únicamente para pruebas locales; en producción debe configurarse como un secreto externo y protegido.
+
+## Pruebas automatizadas
+
+Ejecuta la suite desde la raíz del proyecto:
+
+```bash
+pytest -v
+```
+
+Cada prueba crea su propia base temporal, sin modificar `pagos.db`. La suite comprueba firmas, validación de montos, saldo, idempotencia, rollback y reintentos concurrentes.

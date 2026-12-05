@@ -1,10 +1,11 @@
 import hashlib
 import hmac
+import os
 
 from fastapi import Header, HTTPException, Request
 
 
-WEBHOOK_SECRET = "secreto_super_seguro_123"
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "secreto_super_seguro_123")
 
 
 async def validar_firma_webhook(
