@@ -21,17 +21,44 @@ La columna `event_id` de `eventos_pago` tiene una restricción `UNIQUE`. Si lleg
 
 El registro del evento y la actualización del saldo se realizan dentro de la misma transacción. Si el comercio no existe, el procesador ejecuta `rollback()` para deshacer el registro del evento y no altera ningún saldo. Solo confirma la operación con `commit()` cuando ambos pasos se completan correctamente. También rechaza montos menores o iguales a cero.
 
-## Requisitos
+## API FastAPI
 
-- Python 3
-- SQLite, incluido en la biblioteca estándar de Python
+La aplicación expone `POST /webhooks/pagos`. Cada solicitud debe incluir `event_id`, `comercio_id` y `monto` en JSON, además del encabezado `X-Webhook-Signature`. La firma es el HMAC-SHA256 hexadecimal del cuerpo HTTP exacto. Los pagos aprobados y los duplicados responden HTTP 200; un comercio inexistente responde HTTP 404 y una firma ausente o inválida responde HTTP 401.
 
-## Ejecución
+La base de datos SQLite `pagos.db` se crea en la raíz del proyecto al iniciar el servidor. Si `billeteras` está vacía, se inicializa el comercio de prueba `1` («Tienda Norte»).
 
-Desde la raíz del proyecto, ejecuta:
+## Requisitos y ejecución
+
+Se requiere Python 3. Instala las dependencias incluidas en `requirements.txt` y levanta el servidor desde la raíz del proyecto:
 
 ```bash
-python main.py
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
 ```
 
-El programa procesa ejemplos de pagos, muestra el resultado de cada operación y el saldo final de la billetera. La base de datos local `pagos.db` se crea en el directorio desde el que se ejecuta y está excluida del control de versiones mediante `.gitignore`.
+La documentación interactiva de la API queda disponible en `http://127.0.0.1:8000/docs`.
+
+## Generar una firma de prueba
+
+Calcula la firma sobre los mismos bytes JSON que enviarás en el cuerpo. Este ejemplo genera la firma para una solicitud válida:
+
+```python
+import hashlib
+import hmac
+
+secreto = b"secreto_super_seguro_123"
+cuerpo = b'{"event_id":"evt_003","comercio_id":1,"monto":10000}'
+firma = hmac.new(secreto, cuerpo, hashlib.sha256).hexdigest()
+print(firma)
+```
+
+Envía el cuerpo sin modificar junto con la firma impresa:
+
+```bash
+curl -X POST http://127.0.0.1:8000/webhooks/pagos \
+  -H "Content-Type: application/json" \
+  -H "X-Webhook-Signature: <firma_generada>" \
+  --data-binary '{"event_id":"evt_003","comercio_id":1,"monto":10000}'
+```
+
+La clave incluida es únicamente para pruebas locales; en producción debe configurarse como un secreto externo y protegido.
